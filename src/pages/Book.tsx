@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { MapPicker, type LatLng } from "@/components/MapPicker";
 import { Button } from "@/components/ui/button";
 import { TIERS, calcFare, estimatedMinutes, type TierId } from "@/lib/tiers";
-import { haversineKm } from "@/lib/distance";
+import { haversineKm, calculateTotalDistance } from "@/lib/distance";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
@@ -16,17 +16,19 @@ const BookPage = () => {
   const { user } = useAuth();
   const [start, setStart] = useState<LatLng | null>(null);
   const [end, setEnd] = useState<LatLng | null>(null);
+  const [stops, setStops] = useState<LatLng[]>([]);
   const [selectedTier, setSelectedTier] = useState<TierId>("premium");
   const [booking, setBooking] = useState(false);
 
   const distance = useMemo(() => {
     if (!start || !end) return 0;
-    return haversineKm(start.lat, start.lng, end.lat, end.lng);
-  }, [start, end]);
+    return calculateTotalDistance([start, ...stops, end]);
+  }, [start, end, stops]);
 
   const handleReset = () => {
     setStart(null);
     setEnd(null);
+    setStops([]);
   };
 
   const handleBook = async () => {
@@ -50,6 +52,7 @@ const BookPage = () => {
       start_lng: start.lng,
       end_lat: end.lat,
       end_lng: end.lng,
+      stops: JSON.parse(JSON.stringify(stops)),
       distance_km: Number(distance.toFixed(2)),
       tier: tier.id,
       fare,
@@ -83,9 +86,11 @@ const BookPage = () => {
             <MapPicker
               start={start}
               end={end}
+              stops={stops}
               onChange={(next) => {
                 setStart(next.start);
                 setEnd(next.end);
+                setStops(next.stops);
               }}
             />
           </div>
@@ -104,6 +109,19 @@ const BookPage = () => {
                     </div>
                   </div>
                 </div>
+                {stops.map((stop, i) => (
+                  <div key={i} className="flex items-start gap-3">
+                    <div className="mt-0.5 grid h-5 w-5 place-items-center">
+                      <div className="h-2 w-2 rounded-full bg-orange-400" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-medium text-muted-foreground">Stop {i + 1}</div>
+                      <div className="truncate text-sm">
+                        {stop.lat.toFixed(4)}, {stop.lng.toFixed(4)}
+                      </div>
+                    </div>
+                  </div>
+                ))}
                 <div className="flex items-start gap-3">
                   <Navigation className="mt-0.5 h-5 w-5 text-primary" />
                   <div className="min-w-0 flex-1">

@@ -14,6 +14,7 @@ interface Ride {
   start_lng: number;
   end_lat: number;
   end_lng: number;
+  stops?: { lat: number; lng: number }[];
   distance_km: number;
   tier: TierId;
   fare: number;
@@ -109,6 +110,16 @@ const HistoryPage = () => {
                           {r.start_lat.toFixed(4)}, {r.start_lng.toFixed(4)}
                         </span>
                       </div>
+                      {r.stops && r.stops.length > 0 && (
+                        <div className="flex items-center gap-2 text-sm">
+                          <div className="grid h-4 w-4 shrink-0 place-items-center">
+                            <div className="h-1.5 w-1.5 rounded-full bg-orange-400" />
+                          </div>
+                          <span className="truncate text-muted-foreground text-xs">
+                            {r.stops.length} stop{r.stops.length > 1 ? "s" : ""}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex items-center gap-2 text-sm">
                         <Navigation className="h-4 w-4 shrink-0 text-primary" />
                         <span className="truncate text-muted-foreground">

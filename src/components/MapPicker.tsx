@@ -16,35 +16,43 @@ const endIcon = new L.DivIcon({
   iconAnchor: [9, 9],
 });
 
+const stopIcon = new L.DivIcon({
+  className: "",
+  html: `<div style="background:hsl(35 91% 54%);width:16px;height:16px;border-radius:50%;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.25)"></div>`,
+  iconSize: [16, 16],
+  iconAnchor: [8, 8],
+});
+
 export type LatLng = { lat: number; lng: number };
 
 interface Props {
   start: LatLng | null;
   end: LatLng | null;
-  onChange: (next: { start: LatLng | null; end: LatLng | null }) => void;
+  stops: LatLng[];
+  onChange: (next: { start: LatLng | null; end: LatLng | null; stops: LatLng[] }) => void;
 }
 
 // Bengaluru center
 const BLR_CENTER: [number, number] = [12.9716, 77.5946];
 
-function ClickHandler({ start, end, onChange }: Props) {
+function ClickHandler({ start, end, stops, onChange }: Props) {
   useMapEvents({
     click(e) {
       const point = { lat: e.latlng.lat, lng: e.latlng.lng };
       if (!start) {
-        onChange({ start: point, end });
+        onChange({ start: point, end, stops });
       } else if (!end) {
-        onChange({ start, end: point });
+        onChange({ start, end: point, stops });
       } else {
-        // Reset and start over
-        onChange({ start: point, end: null });
+        // Append previous end to stops, make this point the new end
+        onChange({ start, end: point, stops: [...stops, end] });
       }
     },
   });
   return null;
 }
 
-export function MapPicker({ start, end, onChange }: Props) {
+export function MapPicker({ start, end, stops, onChange }: Props) {
   useEffect(() => {
     // Ensure leaflet css loaded — already in index.html
   }, []);
@@ -61,12 +69,19 @@ export function MapPicker({ start, end, onChange }: Props) {
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <ClickHandler start={start} end={end} onChange={onChange} />
+        <ClickHandler start={start} end={end} stops={stops} onChange={onChange} />
         {start && <Marker position={[start.lat, start.lng]} icon={startIcon} />}
+        {stops.map((stop, i) => (
+          <Marker key={i} position={[stop.lat, stop.lng]} icon={stopIcon} />
+        ))}
         {end && <Marker position={[end.lat, end.lng]} icon={endIcon} />}
         {start && end && (
           <Polyline
-            positions={[[start.lat, start.lng], [end.lat, end.lng]]}
+            positions={[
+              [start.lat, start.lng],
+              ...stops.map((s) => [s.lat, s.lng] as [number, number]),
+              [end.lat, end.lng],
+            ]}
             pathOptions={{ color: "hsl(215 90% 48%)", weight: 4, dashArray: "8 8" }}
           />
         )}
@@ -75,7 +90,7 @@ export function MapPicker({ start, end, onChange }: Props) {
       <div className="pointer-events-none absolute left-3 top-3 rounded-lg bg-background/90 px-3 py-2 text-xs font-medium shadow-soft backdrop-blur">
         {!start && "Tap on the map to set pickup"}
         {start && !end && "Tap to set destination"}
-        {start && end && "Tap again to reset pickup"}
+        {start && end && "Tap to add a stop"}
       </div>
     </div>
   );
